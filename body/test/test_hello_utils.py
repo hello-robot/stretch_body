@@ -378,6 +378,30 @@ class TestHelloUtils(unittest.TestCase):
         self.assertNotAlmostEqual(vel, 0.0, places=4)
         self.assertNotAlmostEqual(accel, 0, places=4)
 
+    def test_segment_checks_final_velocity(self):
+        # x(t) = t^2. The duration is shorter than one sampling interval.
+        segment = [0.05, 0, 0, 1, 0, 0, 0, 2]
+        ok, max_v, max_a = stretch_body.hello_utils.is_segment_feasible(segment, 0.09, 3)
+        self.assertFalse(ok)
+        self.assertAlmostEqual(max_v, 0.1)
+        self.assertAlmostEqual(max_a, 2.0)
+
+    def test_segment_checks_sampling_increment(self):
+        segment = [1, 0, 0, 1, 0, 0, 0, 2]
+        for inc in (0, -0.1, float('nan'), float('inf')):
+            with self.assertRaises(ValueError):
+                stretch_body.hello_utils.is_segment_feasible(segment, 3, 3, inc=inc)
+
+    def test_segment_checks_final_acceleration(self):
+        # x(t) = t^3. The last full increment ends at 0.2 seconds.
+        segment = [0.25, 0, 0, 0, 1, 0, 0, 2]
+        check = stretch_body.hello_utils.is_segment_feasible
+        ok, max_v, max_a = check(segment, 1, 1.3)
+        self.assertFalse(ok)
+        self.assertAlmostEqual(max_v, 0.1875)
+        self.assertAlmostEqual(max_a, 1.5)
+        self.assertTrue(check(segment, 1, 1.5)[0])
+
     def test_generate_polynomials(self):
         """Verify correctness of the hello_utils
         generate_linear/cubic/quintic methods

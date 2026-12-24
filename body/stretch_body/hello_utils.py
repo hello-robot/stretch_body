@@ -354,12 +354,17 @@ def is_segment_feasible(segment, v_des, a_des, t=0.0, inc=0.1):
     max_v = 0
     max_a =0
     success=True
-    while t < segment[0]:
+    if not math.isfinite(inc) or inc <= 0:
+        raise ValueError("Sampling increment must be finite and positive")
+    while t <= segment[0]:
         x_t, vel_t, acc_t = evaluate_polynomial_at(segment[1:-1], t)
         max_v=max(max_v,abs(vel_t))
         max_a = max(max_a, abs(acc_t))
         if abs(vel_t) > v_des or abs(acc_t) > a_des:
             success=False
+        # Sample the endpoint even when the final interval is shorter than inc.
+        if t == segment[0]:
+            break
         t = min(segment[0], t + inc)
     return success, max_v, max_a
 
