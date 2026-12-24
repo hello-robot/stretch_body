@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 import stretch_body.hello_utils
 
 import time
@@ -120,6 +121,31 @@ class TestHelloUtils(unittest.TestCase):
             os.environ['HELLO_FLEET_PATH'] = original_fleet_path
         else:
             self.assertEqual(stretch_body.hello_utils.get_stretch_directory(), "/tmp/")
+
+    @patch("stretch_body.hello_utils.time")
+    def test_zero_execution_time_keeps_valid_loop_rate(self, clock):
+        clock.time.side_effect = [0.0, 1.0, 1.0, 1.25, 1.375, 1.5]
+        stats = stretch_body.hello_utils.LoopStats("test", 4)
+        stats.mark_loop_start()
+        stats.mark_loop_end()
+        stats.mark_loop_start()
+        self.assertEqual(stats.status["curr_rate_hz"], 4.0)
+        self.assertEqual(stats.supportable_rate_history, [])
+        stats.mark_loop_end()
+        stats.mark_loop_start()
+        self.assertEqual(stats.supportable_rate_history, [8.0])
+
+    @patch("stretch_body.hello_utils.time")
+    def test_repeated_start_time_does_not_pollute_rate_history(self, clock):
+        clock.time.side_effect = [0.0, 1.0, 1.0, 1.0, 1.125, 1.25]
+        stats = stretch_body.hello_utils.LoopStats("test", 4)
+        stats.mark_loop_start()
+        stats.mark_loop_end()
+        stats.mark_loop_start()
+        self.assertEqual(stats.curr_rate_history, [])
+        stats.mark_loop_end()
+        stats.mark_loop_start()
+        self.assertEqual(stats.curr_rate_history, [4.0])
 
     @unittest.skip(reason='TODO: cleanup')
     def test_mark_loop_start(self):

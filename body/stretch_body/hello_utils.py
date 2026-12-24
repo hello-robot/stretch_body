@@ -218,21 +218,24 @@ class LoopStats():
             self.last_ts_loop_start=self.ts_loop_start
             return
 
-        self.status['curr_rate_hz'] = 1.0 / (self.ts_loop_start - self.last_ts_loop_start)
-        self.status['min_rate_hz'] = min(self.status['curr_rate_hz'], self.status['min_rate_hz'])
-        self.status['max_rate_hz'] = max(self.status['curr_rate_hz'], self.status['max_rate_hz'])
+        # Clock readings can coincide. Only skip the rate whose interval
+        # was not measurable, keeping the other history independent.
+        period = self.ts_loop_start - self.last_ts_loop_start
+        if period > 0:
+            self.status['curr_rate_hz'] = 1.0 / period
+            self.status['min_rate_hz'] = min(self.status['curr_rate_hz'], self.status['min_rate_hz'])
+            self.status['max_rate_hz'] = max(self.status['curr_rate_hz'], self.status['max_rate_hz'])
+            if len(self.curr_rate_history) >= self.n_history:
+                self.curr_rate_history.pop(0)
+            self.curr_rate_history.append(self.status['curr_rate_hz'])
+            self.status['avg_rate_hz'] = np.mean(self.curr_rate_history)
+            self.status['std_rate_hz'] = np.std(self.curr_rate_history)
 
-
-        # Calculate average and supportable loop rate **must be done before marking loop end**
-        if len(self.curr_rate_history) >= self.n_history:
-            self.curr_rate_history.pop(0)
-        self.curr_rate_history.append(self.status['curr_rate_hz'])
-        self.status['avg_rate_hz'] = np.mean(self.curr_rate_history)
-        self.status['std_rate_hz'] = np.std(self.curr_rate_history)
-        if len(self.supportable_rate_history) >= self.n_history:
-            self.supportable_rate_history.pop(0)
-        self.supportable_rate_history.append(1.0 / self.status['execution_time_s'])
-        self.status['supportable_rate_hz'] = np.mean(self.supportable_rate_history)
+        if self.status['execution_time_s'] > 0:
+            if len(self.supportable_rate_history) >= self.n_history:
+                self.supportable_rate_history.pop(0)
+            self.supportable_rate_history.append(1.0 / self.status['execution_time_s'])
+            self.status['supportable_rate_hz'] = np.mean(self.supportable_rate_history)
 
         # Log timing stats **must be done before marking loop end**
         if self.status['num_loops'] % self.debug_freq == 0:
@@ -244,7 +247,8 @@ class LoopStats():
             self.logger.debug('Min rate (Hz): %f' % self.status['min_rate_hz'])
             self.logger.debug('Max rate (Hz): %f' % self.status['max_rate_hz'])
             self.logger.debug('Supportable rate (Hz): %f' % self.status['supportable_rate_hz'])
-            self.logger.debug('Standard deviation of supportable rate history (Hz): %f' % np.std(self.supportable_rate_history))
+            if self.supportable_rate_history:
+                self.logger.debug('Standard deviation of supportable rate history (Hz): %f' % np.std(self.supportable_rate_history))
             self.logger.debug('Warnings: %d out of %d' % (self.status['missed_loops'], self.status['num_loops']))
             self.logger.debug('Sleep time (s): %f' % self.sleep_time_s)
 
