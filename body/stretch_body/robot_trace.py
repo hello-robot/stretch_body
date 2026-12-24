@@ -1,4 +1,5 @@
 from __future__ import print_function
+from collections import deque
 import os
 from stretch_body.device import Device
 from stretch_body import hello_utils as hu
@@ -16,7 +17,7 @@ class RobotTrace(Device):
     def __init__(self, robot):
         Device.__init__(self, 'robot_trace')
         self.robot=robot
-        self.write_time=[]
+        self.write_time = deque(maxlen=self.params['n_samples_per_file'])
         self.path=hu.get_stretch_directory()+'log/trace'
         try:
             makedirs(self.path)
