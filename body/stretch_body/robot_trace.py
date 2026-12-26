@@ -107,12 +107,13 @@ class RobotTrace(Device):
         Limit the total number of trace files to approximately self.trace_files_max
         To avoid filling up disk
         """
-        all_files = glob.glob(hu.get_stretch_directory() + 'log/trace/*.yaml')
-        if len(all_files)<=self.trace_files_max:
+        pattern = os.path.join(glob.escape(self.path), 'trace_*.yaml')
+        all_files = sorted(glob.glob(pattern))
+        if len(all_files) <= self.trace_files_max:
             return
-        all_files.sort()  # Sorted chronological (id 0 is oldest)
-        n_del = int(len(all_files)-self.trace_files_max)
-        cmd='rm '
-        for i in range(n_del):
-            cmd=cmd+all_files[i]+' '
-        os.system(cmd)
+        n_del = int(len(all_files) - self.trace_files_max)
+        for path in all_files[:n_del]:
+            try:
+                os.remove(path)
+            except OSError as error:
+                self.logger.warning('Could not remove trace %s: %s', path, error)
